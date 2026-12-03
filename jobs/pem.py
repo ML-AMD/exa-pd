@@ -68,6 +68,7 @@ class pem_simulator(lammpsJobGroup):
             "melt_extra_steps": 10000,
             "cool_steps": 1000,
             "equil_steps": 1000,
+            "mirror": 0,
         }
         self.extra = defaults.copy()
         self.extra.update(extra or {})
@@ -89,6 +90,10 @@ class pem_simulator(lammpsJobGroup):
         for T in self._Tlist:
             for i in range(self._repeat):
                 job_dir = f"{self._dir}/T{T:g}-run{i}"
+                job_dir = (
+                    f"{self._dir}/T{T:g}-Nembr{self._Nembryo}"
+                    f"-Nsc{self._Nsc}-run{i}"
+                )
                 scriptFile = f"{job_dir}/lmp.in"
                 job = lammpsJob(directory=job_dir,
                                 scriptFile=scriptFile)
@@ -157,7 +162,9 @@ class pem_simulator(lammpsJobGroup):
         f.write(f"   variable        kspr0 equal {extra['kspr0']}\n")
         f.write(
             f"   variable        update_steps equal {extra['update_steps']}\n")
-        f.write(f"   variable        dump_steps equal {extra['dump_steps']}\n")
+        if extra["dump_steps"] > 0:
+            f.write(
+                f"   variable        dump_steps equal {extra['dump_steps']}\n")
         f.write(f"   variable        Nsc equal {self._Nsc}\n")
         f.write(f"   variable        Nbreak equal {5 * self._Nsc}\n\n")
 
@@ -169,7 +176,7 @@ class pem_simulator(lammpsJobGroup):
         if method == "alignment":
             f.write(
                 f"compute         pemscore all align/template/atom {template} "
-                "${cluster_cut} random_time 100 resize 5\n")
+                f"${cluster_cut} random_time 100 resize 5 mirror {extra['mirror']}\n")
             f.write("variable        solid_atom atom \"c_pemscore <= v_score_cut\"\n")
             f.write(
                 "group           solid dynamic all var solid_atom every ${update_steps}\n")
@@ -278,10 +285,11 @@ class pem_simulator(lammpsJobGroup):
 
         f.write(
             "thermo_style    custom step temp etotal pe ke press enthalpy vol v_Nsolid  v_kspr\n")
-        f.write(
-            "dump            2 all custom ${dump_steps} all.*.atom "
-            f"id type xs ys zs vx vy vz {dump_op}\n")
-        f.write("dump_modify     2 sort id\n\n")
+        if extra["dump_steps"] > 0:
+            f.write(
+                "dump            2 all custom ${dump_steps} all.*.atom "
+                f"id type xs ys zs vx vy vz {dump_op}\n")
+            f.write("dump_modify     2 sort id\n\n")
         f.write("# pem loop starts\n")
         f.write("label           loop_mark\n")
         f.write("   variable        j loop ${nloop}\n")
@@ -306,6 +314,7 @@ class pem_simulator(lammpsJobGroup):
         f.write("   jump            SELF loop_mark\n")
         f.write("\n")
         f.write("label           break\n")
-        f.write("undump          2\n")
+        if extra["dump_steps"] > 0:
+            f.write("undump          2\n")
 
         f.close()

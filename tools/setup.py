@@ -487,17 +487,42 @@ def pemJobs(general, pem):
         exapd_logger.critical(
             f"{e}: rcut for defining nearest neighbors is needed.")
 
-    try:
-        Nembryo = pem["Nembryo"]
-    except Exception as e:
-        exapd_logger.critical(
-            f"{e}: embryo size is needed.")
+    Npairs = pem.get("Npairs", []).copy()
 
-    try:
-        Nsc = pem["Nsc"]
-    except Exception as e:
+    if "Nembryo" in pem and "Nsc" in pem:
+        Npairs.append([pem["Nembryo"], pem["Nsc"]])
+    elif "Nembryo" in pem or "Nsc" in pem:
         exapd_logger.critical(
-            f"{e}: sub-critical size for removing springs is needed.")
+            "Nembryo and Nsc must be specified together.")
+
+    if not Npairs:
+        exapd_logger.critical(
+            "Specify Npairs or both Nembryo and Nsc.")
+
+    for pair in Npairs:
+        if not isinstance(pair, list) or len(pair) != 2:
+            exapd_logger.critical(
+                f"Invalid PEM parameter pair: {pair}")
+
+        Nembryo, Nsc = pair
+
+        if type(Nembryo) is not int or type(Nsc) is not int:
+            exapd_logger.critical(
+                "Nembryo and Nsc must be integers.")
+
+        if not 0 < Nembryo < Nsc:
+            exapd_logger.critical(
+                f"Invalid PEM parameters: Nembryo={Nembryo}, "
+                f"Nsc={Nsc}. Require 0 < Nembryo < Nsc.")
+
+    # Remove duplicate pairs and sort
+    n_original = len(Npairs)
+    Npairs = sorted(set(tuple(pair) for pair in Npairs))
+
+    n_removed = n_original - len(Npairs)
+    if n_removed > 0:
+        exapd_logger.warning(
+            f"Removed {n_removed} duplicate Nembryo/NSc pair(s).")
 
     op = pem.get("order_parameter", {})
     method = op.get("method", "alignment")
@@ -569,12 +594,12 @@ def pemJobs(general, pem):
             except Exception as e:
                 exapd_logger.critical(
                     f"{e}: ASE could not generate the lammps input for {ph_file}.")
-
-        mypem = pem_simulator(
-            data_in, Tlist, Tmelt, f"{phdir}",
-            rcut, Nembryo, Nsc, repeat, order_parameter, extra
-        )
-        mypem.setup(general)
-        pem_jobs += mypem.get_joblist()
+        for Nembryo, Nsc in Npairs:
+            mypem = pem_simulator(
+                data_in, Tlist, Tmelt, phdir,
+                rcut, Nembryo, Nsc, repeat, order_parameter, extra
+            )
+            mypem.setup(general)
+            pem_jobs += mypem.get_joblist()
 
     return pem_jobs
