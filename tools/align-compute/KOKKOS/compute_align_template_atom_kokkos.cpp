@@ -68,9 +68,6 @@ void ComputeAlignTemplateAtomKokkos<DeviceType>::init()
     error->all(FLERR, "align/template/atom/kk template contains too many atoms for the "
                      "KOKKOS implementation");
 
-  if (options.mirror)
-    error->all(FLERR, "align/template/atom/kk does not yet support mirror");
-
   ntemplate = template_cluster.size();
   max_cluster = static_cast<int>(1.5 * ntemplate);
   if (max_cluster < ntemplate) max_cluster = ntemplate;
@@ -158,6 +155,7 @@ void ComputeAlignTemplateAtomKokkos<DeviceType>::compute_peratom()
     (options.random_time > 100) ?
     options.random_time : 100;
   const int nresize_local = options.resize;
+  const bool mirror_local = options.mirror;
   
   using RandomPool = Kokkos::Random_XorShift64_Pool<DeviceType>;
 
@@ -264,6 +262,7 @@ void ComputeAlignTemplateAtomKokkos<DeviceType>::compute_peratom()
               nrandom_local,
               nconv_local,
               nresize_local,
+              mirror_local,
               rng);
       
       random_pool.free_state(rng); 

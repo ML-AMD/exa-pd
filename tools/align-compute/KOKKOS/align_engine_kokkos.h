@@ -552,11 +552,13 @@ template<class TemplatePosView>
 struct ScaledTemplateView {
     TemplatePosView pos;
     float scale;
+    bool mirror = false;
 
     KOKKOS_INLINE_FUNCTION
     float operator()(const int i, const int j) const
     {
-        return scale * static_cast<float>(pos(i,j));
+        const float value = scale * static_cast<float>(pos(i,j));
+        return (mirror && j == 0) ? -value : value;
     }
 };
 
@@ -632,15 +634,24 @@ float align_resize(
     const int nrandom,
     const int nconv,
     const int nresize,
+    const bool mirror,
     RandomGenerator &rng)
 {
     // Preserve original behavior when resize is disabled.
     if (nresize == 0) {
-        return align_random<MAX_CLUSTER, MAX_TEMPLATE>(
+        float best = align_random<MAX_CLUSTER, MAX_TEMPLATE>(
             cx, cy, cz, ctype, nc,
             tpos, ttype, nt,
             element_match, enable_translation,
             nrandom, nconv, rng);
+        if (mirror) {
+            ScaledTemplateView<TemplatePosView> reflected{tpos, 1.0f, true};
+            const float sc = align_random<MAX_CLUSTER, MAX_TEMPLATE>(
+                cx, cy, cz, ctype, nc, reflected, ttype, nt,
+                element_match, enable_translation, nrandom, nconv, rng);
+            if (sc < best) best = sc;
+        }
+        return best;
     }
 
     if (nc < nt) return 9999.0f;
@@ -685,6 +696,14 @@ float align_resize(
 
         if (sc < final_score)
             final_score = sc;
+
+        if (mirror) {
+            scaled.mirror = true;
+            const float sc_mirror = align_random<MAX_CLUSTER, MAX_TEMPLATE>(
+                cx, cy, cz, ctype, nc, scaled, ttype, nt,
+                element_match, enable_translation, nrandom, nconv, rng);
+            if (sc_mirror < final_score) final_score = sc_mirror;
+        }
     }
 
     return final_score;

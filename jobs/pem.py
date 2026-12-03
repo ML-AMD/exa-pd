@@ -168,7 +168,7 @@ class pem_simulator(lammpsJobGroup):
         f.write("# crystalline order parameter\n")
         if method == "alignment":
             f.write(
-                f"compute         pemscore all align/template/atom/kk {template} "
+                f"compute         pemscore all align/template/atom {template} "
                 "${cluster_cut} random_time 100 resize 5\n")
             f.write("variable        solid_atom atom \"c_pemscore <= v_score_cut\"\n")
             f.write(

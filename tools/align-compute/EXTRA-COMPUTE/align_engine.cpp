@@ -275,6 +275,7 @@ double align(Cluster cluster, const Cluster &template_cluster,
     cluster.atoms.resize(max_cluster);
   }
   cluster.bond_sum();
+  if (cluster.size() < template_cluster.size()) return 9999.0;
 
   // The original case-0 code creates scaled and/or mirrored copies of the
   // template.  RESIZE=0 therefore corresponds to one template copy.
@@ -295,8 +296,9 @@ double align(Cluster cluster, const Cluster &template_cluster,
   } else {
     double fac = 1.0/std::sqrt(cluster.bond2_compare(template_cluster));
     for (int i = 0; i < options.resize; ++i) {
-      templates[i] = template_cluster;
-      templates[i].resize(fac*(start + delta*i));
+      const int idx = options.mirror ? 2*i : i;
+      templates[idx] = template_cluster;
+      templates[idx].resize(fac*(start + delta*i));
       if (options.mirror) {
         templates[2*i+1] = templates[2*i];
         templates[2*i+1].mirror();
