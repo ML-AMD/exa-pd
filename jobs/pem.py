@@ -176,7 +176,7 @@ class pem_simulator(lammpsJobGroup):
         if method == "alignment":
             f.write(
                 f"compute         pemscore all align/template/atom {template} "
-                f"${cluster_cut} random_time 100 resize 5 mirror {extra['mirror']}\n")
+                f"${{cluster_cut}} random_time 100 resize 5 mirror {extra['mirror']}\n")
             f.write("variable        solid_atom atom \"c_pemscore <= v_score_cut\"\n")
             f.write(
                 "group           solid dynamic all var solid_atom every ${update_steps}\n")
